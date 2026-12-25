@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Dani’s colors</title>
+<meta name="claude:search" content="Jogo de misturar tintas em português, com 1000 níveis. A cor objetivo está num canto; arrasta-se tinta azul, amarela, vermelha, branca e preta da palete de porcelana para um quadro branco e mistura-se com o rato ou com o dedo, como tinta a sério. No fim pede-se a avaliação e só se passa acima de 90%. Fundo rosa e branco, estrelas, dicas e mapa de níveis. Color mixing puzzle game, paint stirring, paint matching.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap">
+<style>
+/* Rosa e branco são o pedido: a mesma paleta nos dois temas */
+:root{color-scheme:light;--pink:#f5a8c3;--soft:#fdeaf0;--white:#fff;--ink:#43102a;--hot:#bf1557;--w:clamp(290px,min(100vw - 32px,51.5svh),620px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100svh;background:var(--pink);color:var(--ink);font:500 16px/1.4 Urbanist,"Avenir Next","Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0;font-weight:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sq{width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
+.sq:hover:not(:disabled){background:rgba(255,255,255,.4)}
+.sq:disabled{opacity:.28}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;padding:4px max(16px,2.500vw) 0;height:48px}
+.top h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.top nav{display:flex;gap:4px;align-items:center}
+#bMap{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:12px;font-weight:600}
+#bMap:hover{background:rgba(255,255,255,.4)}
+#bSnd[aria-pressed=false] .on,#bSnd[aria-pressed=true] .off{display:none}
+</style>
+<header class="top">
+  <h1>Dani’s colors</h1>
+  <nav>
+    <button id="bMap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span id="bMapT">Níveis</span></button>
+    <button class="sq" id="bSnd" aria-pressed="true" aria-label="Som"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+  </nav>
+</header>
+
+<main id="play">
+<style>
+#play{display:grid;justify-content:center;grid-template-columns:var(--w);gap:8px;padding:4px 16px 14px}
+.info{display:flex;align-items:center;gap:14px}
+.chipc{width:112px;flex:none;background:#fff;border-radius:14px;padding:6px 6px 0;box-shadow:0 5px 0 #dda4b9,0 12px 18px rgba(168,58,102,.25)}
+.chipc div{height:74px;border-radius:9px}
+.chipc p{font-size:14px;font-weight:600;text-align:center;line-height:26px;white-space:nowrap}
+.lvl{flex:1}
+.lvl h2{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.lvl p{font-size:15px;line-height:1.25}
+.stars{display:flex;gap:2px;margin-top:4px}
+.stars svg{width:22px;height:22px;fill:rgba(255,255,255,.55);stroke:#a83a66;stroke-width:1.500;stroke-linejoin:round}
+.stars .y{fill:#f2b705;stroke:#8a5f00}
+.nav{display:flex;margin-right:-10px}
+.quad{position:relative;width:100%;aspect-ratio:10/7;background:#fff;border-radius:14px;box-shadow:0 6px 0 #dda4b9,0 16px 26px rgba(168,58,102,.28);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
+.quad canvas{display:block;width:100%;height:100%}
+.quad.aim{outline:4px solid var(--ink);outline-offset:0}
+.quad.mix{cursor:none}
+#tip{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;pointer-events:none;padding:0 12%;text-wrap:balance}
+#tip b{font-size:clamp(18px,4.600vw,22px);font-weight:700;line-height:1.2}
+#ring{position:absolute;left:0;top:0;width:22.200%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.500px var(--ink),inset 0 0 0 1px rgba(67,16,42,.5);pointer-events:none;opacity:0}
+.res{position:absolute;inset:0;background:#fff;display:grid;grid-template-rows:minmax(56px,1fr) auto;cursor:default}
+.two{display:grid;grid-template-columns:1fr 1fr}
+.two span{display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px}.two b{font-size:14px;font-weight:600;line-height:22px;padding:0 9px;border-radius:11px;background:rgba(255,255,255,.88)}
+.res>div+div{display:grid;justify-items:center;gap:6px;padding:8px 14px 14px;text-align:center}
+.pt2{display:flex;align-items:center;gap:16px}
+#pct{font-size:clamp(38px,6svh,56px);font-weight:700;letter-spacing:-.03em;line-height:1}
+.res .stars{margin:0}.res .stars svg{width:28px;height:28px;fill:var(--soft);stroke:#d9a0b6}.res .stars .y{fill:#f2b705;stroke:#a87400}
+#rMsg{line-height:1.3;text-wrap:balance}
+.res nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:2px}
+.btn{height:46px;padding:0 18px;border-radius:12px;font-weight:600;background:var(--soft)}
+.btn:hover{background:#fbdae5}
+.btn.hot,.go{background:var(--hot);color:#fff;font-weight:700}
+.btn.hot:hover,.go:hover:not(:disabled){background:#a30f48}
+#say{min-height:23px;margin-top:6px;text-align:center;text-wrap:balance}
+</style>
+  <section class="info">
+    <div class="chipc"><div id="goal" role="img" aria-label="Cor objetivo"></div><p>Cor objetivo</p></div>
+    <div class="lvl"><h2 id="lvN">Nível 1</h2><p id="lvC">Primeiras gotas</p><div class="stars" id="stars" role="img"></div></div>
+    <div class="nav">
+      <button class="sq" id="bPrev" aria-label="Nível anterior"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="sq" id="bNext" aria-label="Nível seguinte"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </section>
+  <section class="mid">
+    <div class="quad" id="quad">
+      <canvas id="cv" width="360" height="252" tabindex="0" role="img" aria-label="Quadro branco para misturar. No teclado: 1 a 5 deitam tinta, M mistura, A avalia."></canvas>
+      <div id="tip"><b>Arrasta tinta para aqui</b><span>Depois mistura-a com o rato ou com o dedo</span></div>
+      <div id="ring"></div>
+      <div class="res" id="res" hidden>
+        <div class="two"><span id="rG"><b>Objetivo</b></span><span id="rM"><b>A tua cor</b></span></div>
+        <div><div class="pt2"><span id="pct">0%</span><div class="stars" id="rS" role="img"></div></div><p id="rMsg" aria-live="polite"></p><nav><button class="btn" id="bMore">Continuar a misturar</button><button class="btn hot" id="bGo">Próximo nível</button></nav></div>
+      </div>
+    </div>
+    <p id="say" aria-live="polite"></p>
+  </section>
+
+<style>
+.pal{position:relative;width:100%;max-width:520px;margin:auto;aspect-ratio:400/204;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pal>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.well{position:absolute;width:17.500%;translate:-50% -50%;aspect-ratio:1;border-radius:50%;touch-action:none;cursor:grab}
+.well svg{display:block;width:100%;height:100%;pointer-events:none}
+.well .pt{transition:transform .18s;transform-origin:50px 50px}
+.well:hover .pt{transform:scale(1.04)}
+.well.up .pt{transform:scale(.72)}
+.well.on{outline:3px solid var(--ink);outline-offset:2px}
+.well span{position:absolute;top:100%;left:50%;translate:-50% 1px;font-size:clamp(13px,2vw,15px);font-weight:600;line-height:1.1;pointer-events:none}
+.well em{position:absolute;right:-5%;top:-5%;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:var(--ink);color:#fff;font:700 14px/24px Urbanist,sans-serif;pointer-events:none}
+.well em:empty{display:none}
+.sizes{position:absolute;left:41.500%;top:77%;translate:-50% -50%;display:flex}
+.sizes button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.sizes b{display:grid;place-items:center;border-radius:50%;width:29px;height:29px;border:1.500px solid var(--ink);font-size:14px;font-weight:700;line-height:1}
+.sizes button:nth-child(2) b{width:33px;height:33px}.sizes button:nth-child(3) b{width:38px;height:38px}
+.sizes [aria-checked=true] b{background:var(--ink);color:#fff}
+.bar{display:flex;gap:6px;margin-top:6px}
+.bar .t{height:50px;min-width:54px;padding:0 6px;border-radius:12px;display:grid;justify-items:center;align-content:center;gap:1px;font-size:13px;font-weight:600;line-height:1.1}
+.bar .t:hover:not(:disabled){background:rgba(255,255,255,.4)}
+.bar .t:disabled{opacity:.4}
+.go{flex:1;height:50px;border-radius:14px;font-size:18px}
+.go:disabled{background:rgba(255,255,255,.5);color:var(--ink);font-weight:600}
+.held{position:fixed;left:0;top:0;z-index:9;pointer-events:none;will-change:transform}
+.held svg{display:block;width:100%;height:100%;overflow:visible}
+@media(min-width:960px) and (min-height:520px){
+ :root{--w:clamp(380px,min(48vw,72svh),720px)}
+ #play{grid-template:auto auto/minmax(0,1fr) var(--w) minmax(0,1fr);gap:4px 36px;padding:4px max(16px,2.500vw) 18px;min-height:calc(100svh - 48px);align-content:center}
+ .info{grid-area:1/1/3/2;flex-direction:column;align-items:flex-start;align-self:start;gap:18px}
+ .chipc{width:min(100%,230px);border-radius:18px;padding:9px 9px 0}.chipc div{height:170px;border-radius:12px}.chipc p{font-size:17px;line-height:40px}
+ .lvl{flex:none}.lvl h2{font-size:38px}.lvl p{font-size:17px}.stars svg{width:28px;height:28px}
+ .nav{margin-left:-12px}
+ .mid{grid-area:1/2}.pal{grid-area:2/2;width:min(100%,33svh*1.96)}
+ .bar{grid-area:1/3/3/4;flex-direction:column;align-self:center;align-items:flex-start;gap:6px;max-width:230px;width:100%}
+ .bar .t{display:flex;align-items:center;gap:10px;font-size:16px;padding:0 14px;height:46px}
+ .go{flex:none;order:-1;width:100%;height:60px;font-size:20px;margin-bottom:12px}
+}
+</style>
+  <div class="pal" id="pal">
+    <svg viewBox="0 0 400 204" aria-hidden="true">
+        <defs><linearGradient id="gPal" x1=".2" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#fffafc"/><stop offset="1" stop-color="#f9e3eb"/></linearGradient>
+        <linearGradient id="gRec" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcb3c3"/><stop offset=".55" stop-color="#f5e1e9"/><stop offset="1" stop-color="#fff"/></linearGradient>
+        <filter id="soft" x="-10%" y="-10%" width="120%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+        <path id="body" d="M200 5C306 3 396 40 396 112C396 160 362 186 330 184C308 182 306 172 290 176C272 182 262 192 224 194C160 198 104 196 66 184C26 170 4 146 4 108C4 40 96 7 200 5Z"/></defs>
+        <use href="#body" y="13" fill="#a83a66" opacity=".38" filter="url(#soft)"/>
+        <use href="#body" y="6" fill="#dda4b9"/>
+        <use href="#body" fill="url(#gPal)"/>
+        <path d="M22 84C40 42 112 18 200 16C250 15 296 24 330 40" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+        <ellipse cx="288" cy="146" rx="19" ry="15" fill="#c98aa3"/><path d="M269.300 149a19 15 0 0 0 37.400 0a19 12 0 0 0-37.400 0z" fill="#f5a8c3"/>
+      </svg>
+      <div class="sizes" id="sizes" role="radiogroup" aria-label="Gotas de cada vez"><button role="radio" aria-checked="true" data-m="1" aria-label="1 gota de cada vez"><b>×1</b></button><button role="radio" aria-checked="false" data-m="2" aria-label="2 gotas de cada vez"><b>×2</b></button><button role="radio" aria-checked="false" data-m="4" aria-label="4 gotas de cada vez"><b>×4</b></button></div>
+  </div>
+  <div class="bar">
+    <button class="t" id="bUndo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Desfazer</button>
+    <button class="t" id="bClear"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900L4 8.500M4 4v4.500h4.500"/></svg>Limpar</button>
+    <button class="t" id="bHint"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 18h5M10.500 21h3M8.500 14.500A6 6 0 1 1 15.500 14.500c-.7.6-1 1.200-1 2h-5c0-.8-.3-1.400-1-2z"/></svg>Dica</button>
+    <button class="go" id="bEval" disabled>Avaliar</button>
+  </div>
+</main>
+
+<main id="map" hidden>
+<style>
+#map{min-height:calc(100svh - 48px);display:grid;grid-template-rows:auto 1fr}
+.top5{background:var(--pink);padding:22px max(16px,2.500vw) 26px}
+.top5>*,.box>*{max-width:1040px;margin-inline:auto}
+.top5 h2{font-size:clamp(28px,5vw,40px);font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.top5 canvas{display:block;width:100%;margin-top:14px;background:#fff;border:8px solid #fff;border-radius:12px;cursor:pointer}
+.box{background:var(--white);padding:18px max(16px,2.500vw) 40px}
+.boxh{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:center}
+.boxh h2{font-size:22px;font-weight:700;line-height:1.2}
+.cells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:16px}
+.cell{height:58px;border-radius:12px;font-weight:700;box-shadow:inset 0 0 0 2px #e58fae;display:grid;align-content:center;justify-items:center;line-height:1.15}
+@media(min-width:640px){.cells{grid-template-columns:repeat(10,minmax(0,1fr))}}
+.cell:disabled{box-shadow:none;background:var(--soft);color:#9a4567;font-weight:500}
+.cell.cur{outline:3px solid var(--ink);outline-offset:2px}
+.cell small{display:flex;gap:1px;height:11px}.cell small svg{width:11px;height:11px;fill:currentColor}
+</style>
+  <section class="top5"><h2>1000 níveis</h2><p id="mSum"></p><canvas id="mos" aria-hidden="true"></canvas></section>
+  <section class="box">
+    <div class="boxh"><button class="sq" id="cPrev" aria-label="Caixa anterior"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><h2 id="cN"></h2><p id="cS"></p></div><button class="sq" id="cNext" aria-label="Caixa seguinte"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="cells" id="cells"></div>
+  </section>
+</main>
+<script>{
+// Motor de mistura (o mesmo código vai para a página)
+const PIG=[['Vermelho','#e8243f'],['Amarelo','#ffd21c'],['Azul','#1f5be0'],['Branco','#ffffff'],['Preto','#1d1a20']];
+const lin=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+const enc=v=>Math.round(255*Math.min(1,Math.max(0,v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)));
+const toLab=h=>{const [r,g,b]=[1,3,5].map(i=>lin(parseInt(h.slice(i,i+2),16)));
+ const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+ return[.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s]};
+const toHex=([L,a,b])=>{const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
+ return'#'+[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s].map(v=>enc(v).toString(16).padStart(2,'0')).join('')};
+const P=PIG.map(p=>toLab(p[1]));
+// cantos do cubo vermelho/amarelo/azul: laranja, roxo, verde e castanho
+const CUBE={100:P[0],'010':P[1],'001':P[2],110:toLab('#ff8420'),101:toLab('#7b36b6'),'011':toLab('#2ba84c'),111:toLab('#70452c'),'000':P[3]};
+const mix=c=>{const [r,y,b,w,k]=c,n=r+y+b,t=n+w+k;if(!t)return null;let base=[0,0,0];
+ if(n){const m=Math.max(r,y,b),q=[r/m,y/m,b/m];for(const key in CUBE){let f=1;for(let i=0;i<3;i++)f*=key[i]==='1'?q[i]:1-q[i];if(f)base=base.map((v,i)=>v+f*CUBE[key][i])}}
+ return base.map((v,i)=>(v*n+P[3][i]*w+P[4][i]*k)/t)};
+const snap=c=>toLab(toHex(mix(c)));
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+// ---- níveis: gotas de vermelho, amarelo, azul, branco, preto (em hexadecimal) ----
+const LEVELS='00111 11010 10101 01101 10120 01110 11003 10110 01021 01102 11001 01220 10201 21010 01012 30307 25020 20110 01202 26003 10130 20101 01201 31030 41001 01210 20210 10013 03370 01310 10303 33070 26500 21200 20120 03103 07330 00411 22001 02072 30730 21002 05520 10021 11202 05502 10031 30802 32200 00141 11007 10211 23001 02207 30201 00131 11011 50502 00321 07022 61033 02702 04250 70220 02103 30401 20031 20111 17010 20130 10336 11012 13040 37002 31200 01211 07101 10105 30210 13020 01121 70202 72020 01112 05310 40021 01302 07302 20650 01014 55020 10340 50305 04103 21030 10503 13004 15122 20253 22003 11050 02111 40103 02301 05110 60013 02310 10510 31004 03111 23500 10032 35010 20029 11221 32020 02121 50114 10221 23101 32224 00274 40210 35203 10072 41421 01022 20290 40201 01122 54010 10113 00331 29002 12004 01221 32120 02407 11310 74002 01032 11301 50012 10240 40720 34320 21040 20320 31015 15400 10552 30103 22150 10122 10440 22011 40207 01420 60110 00315 02320 71212 10502 05152 32002 01623 02230 41011 01303 02470 11022 40410 01106 03311 70240 20112 03220 20740 02018 06102 02920 12114 01051 50120 01113 02290 20230 02203 81001 01131 01812 71111 07011 20407 21012 02410 20203 30051 01610 60101 23120 01601 01551 51002 02302 20140 51610 02112 01440 31300 02323 04021 60103 02401 40140 51004 05301 10624 33320 33151 01502 61300 06013 02104 20510 82010 04303 30202 30121 04401 30424 81100 02150 00711 51142 01024 21400 53010 02034 00216 00135 55100 02221 10701 51110 02212 1100b 38010 10222 23220 04140 21301 12220 41012 40503 00271 32232 01520 07310 21103 20221 34040 17203 30504 40221 01141 00334 31201 05102 01411 01231 11014 40330 11222 10114 19200 31350 01114 10123 24120 10206 30234 18301 11080 10048 32011 10141 21202 03401 62310 34011 12301 21220 03051 45001 20113 10066 06211 10405 30023 03211 30701 70211 04430 00713 31231 06130 20106 43100 01312 60203 23140 20341 31014 27001 21440 72001 25011 20330 01225 34010 31230 01403 21134 22170 42032 40510 01170 33002 31810 10160 62100 11515 06520 40051 50401 01134 01071 06012 30211 1002a 21170 50210 02213 06111 30320 41102 03221 70041 03802 05350 44122 01611 14161 32220 01214 15330 00641 04105 25110 20141 10223 36001 41141 02304 04611 40211 22032 12211 41500 23240 20133 31007 02231 53310 13711 13211 60016 40411 02132 32102 12321 44011 51213 01331 60140 40135 04241 12620 42033 14130 20413 44112 10351 10054 41201 11035 00252 13022 50107 10421 03261 23211 10512 10151 42003 01313 11042 71002 03208 01142 50121 21502 12531 35011 13301 10142 23160 40123 02342 20710 61101 41230 32600 30122 20450 10422 52011 05230 11610 33105 30042 00553 31301 10081 20043 20304 12601 02340 20231 21104 33034 41620 10129 05103 11621 60250 51300 03412 14041 60401 01243 02315 40112 22250 02701 30204 10180 13034 20213 10831 03180 41203 03730 16021 11206 21023 05121 31323 03510 34021 20114 05510 21150 51304 12212 01182 52410 24501 43021 23004 01903 01262 23107 10534 41041 33102 11701 17230 33014 21900 34501 44140 01640 03117 34210 20711 90103 34111 11412 10035 62021 01407 40125 16410 32023 10018 01324 04212 70122 11503 40530 24104 20315 20541 33211 50402 02403 05143 45202 60601 18031 43114 30531 10327 44012 10144 31302 50312 04125 01128 40710 24330 21212 51430 05402 51500 20143 14302 51510 30141 01135 30611 30252 50204 43013 11452 11226 53023 14620 41301 42021 12113 21610 04142 32302 30231 04510 01314 61210 10161 20512 34101 01291 20632 32105 04122 01930 21204 52130 04503 51201 01251 11703 60310 18110 03413 60340 06221 01606 10154 24111 20124 21330 04322 01224 30250 12132 30222 01431 31032 21221 03640 54011 50430 04701 12081 10152 02412 03134 01171 41501 01154 40332 44021 14421 10215 20243 23022 21306 02810 11061 52014 01253 01215 51024 11171 30620 03213 91110 30441 25321 13302 40432 57001 02432 20214 90301 20151 04412 20223 35021 34102 21106 03610 29011 50131 10415 05251 24014 12900 21240 02124 60510 34041 12232 71012 43031 32520 04421 81130 10451 02503 24211 011a0 31410 05112 54300 31450 04423 40303 51221 17410 01341 51412 43033 04341 12602 51132 04221 01820 90210 31081 04522 20613 50320 05411 10361 32413 b0110 21241 04702 22052 64102 01902 04501 71120 20245 20180 45101 20414 12532 31061 41105 01a10 64110 01208 50411 24230 22045 30512 51140 02234 40511 32142 02521 31036 25111 10741 20135 35012 03433 41302 73100 02163 02305 81310 03421 11125 72110 21442 12250 30414 40243 13054 01118 61500 44032 02125 30351 10118 14602 05440 20251 10225 02721 13270 63112 04801 30151 20215 13710 42121 42401 13420 51310 20117 03343 60421 01351 23044 52104 20332 06112 13170 41431 04332 43140 51511 40450 24121 12205 10145 32141 61320 01315 01183 23233 10821 17210 a2100 02413 23141 10253 31303 75001 03313 10252 50115 15502 10183 30223 13303 20161 71201 13402 12370 21143 11307 17130 40340 02215 03440 40251 02703 20134 03241 53130 10317 03511 91101 37021 12422 63101 02360 13601 72210 02341 23403 40321 15420 30207 31330 06411 51502 01561 24312 31311 01471 25213 12603 02540 50143 02307 03531 33114 35140 01352 51202 33061 40441 33115 15240 12710 50113 41160 03331 60313 21250 05421 12305 71500 20360 05412 41601 02171 02343 0110a 60610 10371 20109 10234 15150 30142 30423 04601 30260 51501 23026 10181 01641 12117 18012 40520 21226 03361 72031 31312 02630 65020 32312 01164 13312 41503 43150 50420 03116 34032 20551 40126 22053 70320 21513 02252 12026 40351 70411 15411 33041 20225 02531 19120 71401 21063 34500 31522 20181 34112 40214 02351 13422 21207 21260 12334 04530 30251 01417 05321 92101 10623 12460 34042 32311 03631 34031 41303 14511 10271 51205 14530 31222 51160 12241 40313 31430 12062 31405 12333 02162 01516 61310 21072 01218 40421 04432 43104 40621 23151 31305 31321 14233 50340 10235 13430 54111 20234 21350 04313 30323 22071 15600 12207 01191 30253 12215 42410 40171 04513 61302 30152 30621 21215 06412 61420 13405 14341 31340 03235 101a1 43042 31511 13313 43032 21422 01318 10281 13522 50151 60411 14611 21270 51402 13412 20271 0111a 31521 01381 02254 21235 30261 03441 41412 03216 13341 50421 10146 32440 41332 51411 30342'.split(' ').map(s=>[...s].map(c=>parseInt(c,16)));
+// menor número de gotas que passa em cada nível
+const MIN=[...'3333433344354444445454455455455445554556455455555655656545654555666566456565666655556665565656666456656666666666665765664675645676667676666666776877665766766777747575767667866676776778667776657667777767a7776677677777766577777777776877577779777777777677779758777767977787777677677786687777867778877788788886888777a78788878786778887886888788787888888888686787888888697877877887678888787887a87887888898888788988988887888888988989889889889998988888978988988889998889a98888c988988888889988988888a8a9888988989b8898988988889998987888898889888998989988b878889989999a9999988999999999a99999989999a89998999999999999989999a999998a9998999999999999a99999a99a98999999a8a99a99a899899989aaa99a998a8a99aa99a99899a9a99999998a999999aa9a9a998a999aa9a9a9aaa999aaa99aaaa99a9aaaa9aa9a9a99aaa9aaaa99aaaaaaaaaaaaa9aabababaaaaaaa9abaaaaaabaaab99a9ababa9aaaaa9aaaaaaaaabbaaaabbabaaaabbaabaaabaaaabbaaaaabbcaaababbaaabbbbabb9cabbabbacbbbbbbdabbbabbbababbbbabbbbbbbbbabaacbbabbbbbcbbbbbbbbbbbbbcbbbcbbbcbccbccbccbccbcbaccccccccbcc'].map(c=>parseInt(c,16));
+const N=LEVELS.length,PER=50,CAP=20,ABOVE=90,TWO=95,THREE=98;
+// ---- igualdade: distância entre as duas cores tal como o olho as vê (OKLab); a 90% a diferença mal se nota ----
+const alike=d=>Math.floor(100*.9**(Math.max(0,d-.0015)/.017)+1e-6);
+const ORDER=[2,1,0,3,4]; // azul, amarelo, vermelho, branco, preto
+const BOXES=['Primeiras gotas','Luz e sombra','Frutaria','Canteiro de flores','Gelataria','Azulejos','Praia ao fim da tarde','Mercado das especiarias','Novelos de lã','Caixa de lápis','Floresta húmida','Loja de tecidos','Céu de inverno','Barros e telhas','Fundo do mar','Vinhas no outono','Pedras e musgo','Noite na cidade','Ateliê','Mestre das cores'];
+const NAMES='laranja ff8420,laranja-queimado c4581a,laranja-avermelhado f4552b,tangerina ffa21d,pêssego ffb98a,alperce ffc27a,salmão ff8f7a,coral fa6f5c,mostarda c9a227,ocre b8862e,dourado e0ac20,mel e8b04a,amarelo-torrado ffb81c,amarelo-claro ffe781,amarelo-manteiga fff0b8,limão e6df4a,lima b9cc36,verde-lima 9ccb3b,verde-relva 5fae3f,verde 2ba84c,verde-esmeralda 1a9a72,verde-água 8fd8c0,menta b4e3bf,verde-maçã a5d36b,azeitona 7f7c2f,verde-tropa 57602f,verde-garrafa 1f5a3a,verde-musgo 6c7f45,verde-sálvia 9bb08c,verde-pinheiro 2d4f42,pistácio c3d58e,turquesa 1fa5a8,azul-petróleo 1c6478,azul-turquesa 3f9fc4,azul-céu 86bdf0,azul-bebé bcd6fb,azul 1f5be0,azul-cobalto 1f4bb0,azul-marinho 20306b,azul-noite 23264a,azul-ganga 5d7fae,azul-aço 6f8fa6,azul-acinzentado 93a5b8,anil 4a3fb0,violeta 6a43c0,roxo 7b36b6,púrpura 8f2f8f,beringela 4a2549,ameixa 6e2c56,lavanda b8a8ec,lilás c69bdc,glicínia 9a86d8,malva a77ba0,orquídea c868b0,magenta c02f80,framboesa c22258,cereja b01c3c,vinho 6f1c30,bordô 541a26,carmim d42a4a,tijolo a8442e,terracota c4694a,ferrugem 94471f,telha b85c40,rosa ff9fb0,rosa-claro ffd0d8,rosa-choque ee4f86,rosa-velho c4848c,rosa-chá e8b7ac,castanho 70452c,chocolate 4a2c20,café 3a2820,canela a0683a,caramelo c08040,avelã a27b58,areia d9c39a,creme f6e6c8,bege d8c4ae,camelo b8955f,taupe 85746a,terra 7a5a3e,caqui a39a62,cinzento-claro cfcfd2,cinzento 8c8b90,cinzento-escuro 55535a,ardósia 4b5766,grafite 38363c,pérola e6e0e2,pedra a8a298,lama 5e5238,vermelho-escuro 8c2030,marfim fbf3dc,verde-abacate 88a860,verde-folha 567a3c,verde-ervilha a9b96c,verde-jade 5f9c7f,verde-mar 4f8a86,verde-eucalipto 7fa08f,azul-hortênsia 7c8cc8,azul-índigo 4d55a0,azul-jacinto 6276d8,uva 5c3a78,amora 7c3f6a,figo 5d4458,mirtilo 4b4870,rosa-antigo b0687e,rosa-orquídea d592b4,rosa-coral e87a7a,beterraba 9a3a62,púrpura-claro b070b0,cobre b8703c,açafrão e8a83a,milho ecd070,mel-escuro a8792c,noz 6b5038,cacau 5c3a34,argila b07c68,cinza-rosado b09a9e,cinza-violeta 8a7f98,cinza-verde 7f8a7c,cinza-azul 7a8698,maçapão ecd3a8,tangerina-clara ffa860,papaia ff9464,ametista 845c9d,lilás-escuro 8a62b4,violeta-acinzentado 746188,roxo-azulado 7963ab,azul-oceano 126fac,púrpura-rosado 995692,malva-escuro 886184,orquídea-escura 964eae'.split(',').map(s=>{const i=s.lastIndexOf(' ');return[s.slice(0,i),toLab('#'+s.slice(i+1))]});
+
+const $=i=>document.getElementById(i),sum=a=>a.reduce((x,y)=>x+y,0);
+const gotas=n=>n+(n===1?' gota':' gotas'),low=i=>PIG[i][0].toLowerCase(),cap=s=>s[0].toUpperCase()+s.slice(1);
+const GOAL=LEVELS.map(c=>toHex(mix(c))),LABS=GOAL.map(toLab);
+const nameOf=lab=>NAMES.reduce((b,n)=>{const d=dist(n[1],lab);return d<b[1]?[n[0],d]:b},['',9])[0];
+const STAR='M12 2.800l2.800 5.900 6.500.8-4.800 4.500 1.200 6.400-5.700-3.100-5.700 3.100 1.200-6.400-4.800-4.500 6.500-.8z';
+const starRow=(n,all=3)=>Array.from({length:all},(_,i)=>`<svg viewBox="0 0 24 24" aria-hidden="true"${i<n?' class="y"':''}><path d="${STAR}"/></svg>`).join('');
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+
+// ---- progresso: um algarismo por nível (0 por fazer, 1 a 3 estrelas) ----
+const KEY='danis-colors-2';
+let done=new Array(N).fill(0),cur=0,snd=true;
+const pack=()=>done.join('');
+const merge=s=>{let ch=false;if(typeof s==='string')for(let i=0;i<N&&i<s.length;i++){const v=Math.min(3,+s[i]||0);if(v>done[i])done[i]=v,ch=true}return ch};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');merge(o.s);if(o.cur>=0&&o.cur<N)cur=o.cur|0;if(o.snd===false)snd=false}catch{}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({s:pack(),cur,snd}))}catch{}};
+const open=n=>n>=0&&n<N&&(n%PER===0||done[n]>0||done[n-1]>0);
+
+// ---- tinta ----
+const shade=(c,d)=>{const [L,a,b]=toLab(c);return toHex([Math.min(1,Math.max(0,L+d)),a*(d>0?.85:1),b*(d>0?.85:1)])};
+const TONE=PIG.map(([,c],i)=>i===3?['#ffffff','#fbf7f9','#d9cbd2']:i===4?['#5b5561',c,'#0c0a0e']:[shade(c,.1),c,shade(c,-.11)]);
+let uid=0;
+const paint=i=>{const g='p'+(++uid),[l,c,d]=TONE[i];return `<defs><radialGradient id="${g}" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="${l}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></radialGradient></defs><g class="pt"><path d="M50 9C75 7 92 25 91 50C91 73 76 92 51 91C26 91 8 76 9 51C9 27 26 10 50 9Z" fill="url(#${g})"/><path d="M31 63C22 43 40 25 58 32C75 39 73 62 57 65C45 67 41 55 50 51" fill="none" stroke="${d}" stroke-opacity=".5" stroke-width="5" stroke-linecap="round" transform="translate(1.5 3)"/><path d="M31 63C22 43 40 25 58 32C75 39 73 62 57 65C45 67 41 55 50 51" fill="none" stroke="${l}" stroke-opacity="${i===3?1:.75}" stroke-width="5" stroke-linecap="round"/><path d="M22 39C26 27 36 19 48 17" fill="none" stroke="#fff" stroke-opacity="${i===4?.55:.85}" stroke-width="4" stroke-linecap="round"/></g>`};
+const POS=[[14,52],[31.500,30],[50.500,23.500],[69.500,30],[86.500,52]];
+$('pal').insertAdjacentHTML('beforeend',ORDER.map((i,k)=>`<button class="well" data-i="${i}" style="left:${POS[k][0]}%;top:${POS[k][1]}%" aria-label="${PIG[i][0]}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="url(#gRec)"/>${paint(i)}</svg><span>${PIG[i][0]}</span><em></em></button>`).join(''));
+const well=i=>$('pal').querySelector(`.well[data-i="${i}"]`);
+
+// ---- tinta: cada ponto do quadro guarda quanto tem de cada cor; só se mistura onde se mexe ----
+const GW=360,GH=252,K=5,R1=34,UNIT=Math.PI*R1*R1,BR=40;
+let F=new Float32Array(GW*GH*K);
+const BOXW=2*BR+12,TMP=new Float32Array(BOXW*BOXW*K),WT=new Float32Array(BOXW*BOXW),LOAD=new Float64Array(K);
+// quanto já se mexeu desde a última gota: quanto mais, mais a tinta se aproxima da mistura final
+let work=0;
+const BRIS=Float32Array.from({length:256},(_,i)=>1+.3*Math.sin(i*.55+Math.sin(i*.21)*3)+.16*Math.sin(i*1.3));
+const CORNER=['100','010','001','110','101','011','111'].map(k=>[+k[0],+k[1],+k[2],...CUBE[k]]);
+const GAM=Uint8ClampedArray.from({length:4097},(_,i)=>enc(i/4096));
+const O=[0,0,0];
+// mistura das cinco quantidades de um ponto, em OKLab (o mesmo cálculo de mix, sem criar objetos)
+function lab(j,t){
+ const r=F[j],y=F[j+1],b=F[j+2],w=F[j+3],k=F[j+4],n=r+y+b;let L=0,A=0,B=0;
+ if(n>1e-6){const m=Math.max(r,y,b),q=r/m,u=y/m,v=b/m;for(let c=0;c<7;c++){const e=CORNER[c],f=(e[0]?q:1-q)*(e[1]?u:1-u)*(e[2]?v:1-v);if(f){L+=f*e[3];A+=f*e[4];B+=f*e[5]}}}
+ O[0]=(L*n+P[3][0]*w+P[4][0]*k)/t;O[1]=(A*n+P[3][1]*w+P[4][1]*k)/t;O[2]=(B*n+P[3][2]*w+P[4][2]*k)/t;
+}
+// largar tinta: a mancha nova empurra a que já lá está para os lados, sem se misturar com ela
+function deposit(i,m,cx,cy){
+ const r=R1*Math.sqrt(m),S=F;cx=Math.max(r+2,Math.min(GW-r-3,cx));cy=Math.max(r+2,Math.min(GH-r-3,cy));F=new Float32Array(GW*GH*K);
+ for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
+  const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy),j=(y*GW+x)*K,cov=Math.max(0,Math.min(1,(r-d)/4+.5));
+  if(cov<1&&d>0){const s=Math.sqrt(Math.max(0,1-r*r/(d*d))),sx=cx+dx*s,sy=cy+dy*s,x0=sx|0,y0=sy|0,fx=sx-x0,fy=sy-y0;
+   if(x0>=0&&y0>=0&&x0<GW-1&&y0<GH-1){const a=(y0*GW+x0)*K,b=a+GW*K,g=1-cov;for(let k=0;k<K;k++)F[j+k]=g*((S[a+k]*(1-fx)+S[a+K+k]*fx)*(1-fy)+(S[b+k]*(1-fx)+S[b+K+k]*fx)*fy)}}
+  F[j+i]+=cov;
+ }
+}
+// as quantidades totais são sempre exatamente as gotas que se deitaram
+function settle(c){for(let k=0;k<K;k++){let t=0;for(let j=k;j<F.length;j+=K)t+=F[j];if(t>1e-3){const s=c[k]*UNIT/t;if(Math.abs(s-1)>1e-4)for(let j=k;j<F.length;j+=K)F[j]*=s}}}
+// um passo do pincel: a tinta escorre com o gesto e à volta dele, o pincel apanha alguma, leva-a consigo e vai fundindo tudo
+function brush(x,y,vx,vy){
+ const x0=Math.max(0,Math.ceil(x-BR)),x1=Math.min(GW-1,Math.floor(x+BR)),y0=Math.max(0,Math.ceil(y-BR)),y1=Math.min(GH-1,Math.floor(y+BR));if(x1-x0<2||y1-y0<2)return;
+ const m0=Math.max(0,x0-5),m1=Math.min(GW-1,x1+5),l0=Math.max(0,y0-5),l1=Math.min(GH-1,y1+5),w=m1-m0+1,rr=BR*BR,v=Math.hypot(vx,vy)||1,ux=vx/v,uy=vy/v;
+ for(let b=l0;b<=l1;b++)TMP.set(F.subarray((b*GW+m0)*K,(b*GW+m1+1)*K),(b-l0)*w*K);
+ const A=[0,0,0,0,0],Z=[0,0,0,0,0],S=[0,0,0,0,0];
+ for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){
+  const rx=a-x,ry=b-y,q=1-(rx*rx+ry*ry)/rr,i=(b-l0)*w+a-m0;if(q<=0){WT[i]=0;continue}
+  const f=q*q*q,h=-3*q*q/rr,cr=vx*ry-vy*rx,sx=Math.max(m0,Math.min(m1-1.001,a-(vx*f+cr*2*ry*h))),sy=Math.max(l0,Math.min(l1-1.001,b-(vy*f-cr*2*rx*h))),xi=sx|0,yi=sy|0,fx=sx-xi,fy=sy-yi,t=((yi-l0)*w+xi-m0)*K,u=t+w*K,j=(b*GW+a)*K;WT[i]=f;
+  for(let k=0;k<K;k++){const n=(TMP[t+k]*(1-fx)+TMP[t+K+k]*fx)*(1-fy)+(TMP[u+k]*(1-fx)+TMP[u+K+k]*fx)*fy;A[k]+=TMP[i*K+k];Z[k]+=n;S[k]+=f*n;F[j+k]=n}}
+ // o que se perdeu ou ganhou por arredondamento volta ao sítio
+ const fix=S.map((g,k)=>g>1e-6?Math.max(-.5,Math.min(.5,(A[k]-Z[k])/g)):0);let M=0,W=0;S.fill(0);
+ for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){const i=(b-l0)*w+a-m0,g=WT[i];if(!g)continue;const j=(b*GW+a)*K,up=.07*g;let t=0;
+  for(let k=0;k<K;k++){const n=F[j+k]*(1+fix[k]*g),p=n*up;LOAD[k]+=p;F[j+k]=n-p;t+=n-p;S[k]+=g*(n-p)}
+  M+=g*t;const e=g*(t+.03)*BRIS[((a-x)*-uy+(b-y)*ux)*2+128&255];W+=e;TMP[i]=e}
+ if(M+LOAD[0]+LOAD[1]+LOAD[2]+LOAD[3]+LOAD[4]<1e-4)return;
+ const give=.045,all=sum(c),kp=sm(.25,1.5,work);work+=v/(360+60*all);for(let k=0;k<K;k++)S[k]=(M>1e-6?S[k]/M:c[k]/all)*(1-kp)+kp*c[k]/all;
+ for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){const i=(b-l0)*w+a-m0,g=WT[i];if(!g)continue;const j=(b*GW+a)*K,t=F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4],e=give*TMP[i]/W,z=(.08+.17*kp)*g;for(let k=0;k<K;k++)F[j+k]+=z*(S[k]*t-F[j+k])+LOAD[k]*e}
+ for(let k=0;k<K;k++)LOAD[k]*=1-give;
+ // alisa a espessura, para a tinta não ficar em riscos
+ for(let b=y0;b<y1;b++)for(let a=x0;a<x1;a++){const i=(b-l0)*w+a-m0,g=WT[i];if(!g)continue;const j=(b*GW+a)*K,e=.14*Math.min(g,WT[i+1]),f=b+1<=y1?.14*Math.min(g,WT[i+w]):0;for(let k=0;k<K;k++){const z=e*(F[j+k]-F[j+K+k]);F[j+k]-=z;F[j+K+k]+=z;const u=f*(F[j+k]-F[j+GW*K+k]);F[j+k]-=u;F[j+GW*K+k]+=u}}
+ dirty(x0-6,y0-6,x1+6,y1+6);
+}
+// ao levantar o pincel, a tinta que ele levava fica onde parou
+function unload(x,y){
+ let W=0;const R=BR*.8,g=(a,b)=>{const q=1-((a-x)**2+(b-y)**2)/(R*R);return q>0?q*q:0},x0=Math.max(0,Math.ceil(x-R)),x1=Math.min(GW-1,Math.floor(x+R)),y0=Math.max(0,Math.ceil(y-R)),y1=Math.min(GH-1,Math.floor(y+R));
+ const w=(a,b)=>{const j=(b*GW+a)*K;return g(a,b)*(F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4]+.02)};
+ for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++)W+=w(a,b);
+ if(W>0)for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){const e=w(a,b)/W,j=(b*GW+a)*K;for(let k=0;k<K;k++)F[j+k]+=LOAD[k]*e}
+ LOAD.fill(0);
+}
+function stroke(ax,ay,bx,by){const d=Math.hypot(bx-ax,by-ay),n=Math.min(40,Math.ceil(d/5));for(let i=1;i<=n;i++)brush(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,(bx-ax)/n,(by-ay)/n)}
+// ---- desenhar ----
+const G=$('cv').getContext('2d'),IMG=G.createImageData(GW,GH),T=new Float32Array(GW*GH);let box4=null;
+const dirty=(a,b,c,d)=>{a=Math.max(0,a|0);b=Math.max(0,b|0);c=Math.min(GW-1,c|0);d=Math.min(GH-1,d|0);if(!box4){box4=[a,b,c,d];requestAnimationFrame(render)}else box4=[Math.min(a,box4[0]),Math.min(b,box4[1]),Math.max(c,box4[2]),Math.max(d,box4[3])]};
+const sm=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)};
+function render(){
+ if(!box4)return;const [x0,y0,x1,y1]=box4,D=IMG.data;box4=null;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const j=(y*GW+x)*K;T[y*GW+x]=F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4]}
+ const h=(x,y)=>{const t=T[(y<0?0:y>=GH?GH-1:y)*GW+(x<0?0:x>=GW?GW-1:x)];return t>1.5?1.5:t};
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+  const i=y*GW+x,t=T[i],o=i*4,al=sm(.03,.26,t),sh=Math.max(.2*sm(.1,.7,h(x-3,y-4)),.13*sm(.05,.6,(h(x-2,y)+h(x+2,y)+h(x,y-2)+h(x,y+2))/4));
+  let r=67,g=16,b=42,a=sh;
+  if(al>0){lab(i*K,t);
+   const lt=((h(x+2,y+2)-h(x-2,y-2))*.05+(h(x+1,y)-h(x-1,y)+h(x,y+1)-h(x,y-1))*.03),L=O[0]+Math.max(-.09,Math.min(.08,lt)),A=O[1],B=O[2];
+   const l=(L+.3963377774*A+.2158037573*B)**3,m=(L-.1055613458*A-.0638541728*B)**3,s=(L-.0894841775*A-1.291485548*B)**3,c=v=>GAM[v<=0?0:v>=1?4096:v*4096|0];
+   const R=c(4.0767416621*l-3.3077115913*m+.2309699292*s),Q=c(-1.2684380046*l+2.6097574011*m-.3413193965*s),U=c(-.0041960863*l-.7034186147*m+1.707614701*s);
+   a=al+sh*(1-al);r=(R*al+67*sh*(1-al))/a;g=(Q*al+16*sh*(1-al))/a;b=(U*al+42*sh*(1-al))/a}
+  D[o]=r;D[o+1]=g;D[o+2]=b;D[o+3]=a*255}
+ G.putImageData(IMG,0,0,x0,y0,x1-x0+1,y1-y0+1);
+}
+const redraw=()=>dirty(0,0,GW,GH);
+// cor média de toda a tinta do quadro e quanto ela ainda varia de ponto para ponto
+function readPaint(){
+ let M=0,L=0,A=0,B=0,V=0;const each=f=>{for(let j=0;j<F.length;j+=K){const t=F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4];if(t>.004){lab(j,t);f(t)}}};
+ each(t=>{M+=t;L+=O[0]*t;A+=O[1]*t;B+=O[2]*t});const c=[L/M,A/M,B/M];each(t=>{V+=t*Math.hypot(O[0]-c[0],O[1]-c[1],O[2]-c[2])});return{lab:c,rough:V/M};
+}
+
+// ---- estado do nível ----
+let n=0,c=[0,0,0,0,0],hist=[],hints=[],size=1,pick=-1,box=0,touched=false,stirred=false,judged=false;
+const say=t=>{$('say').textContent=t};
+const est=k=>k===1?'1 estrela':k+' estrelas';
+function draw(){
+ const t=sum(c),s=done[n];
+ $('goal').style.background=GOAL[n];$('tip').hidden=t>0;
+ $('stars').innerHTML=starRow(s);$('stars').setAttribute('aria-label',est(s));
+ ORDER.forEach(i=>{well(i).querySelector('em').textContent=c[i]||'';well(i).setAttribute('aria-label',PIG[i][0]+(c[i]?', '+gotas(c[i])+' no quadro':''))});
+ $('bUndo').disabled=judged||!hist.length;$('bClear').disabled=judged||!t;$('bHint').disabled=judged||hints.length>=LEVELS[n].filter(Boolean).length;$('bEval').disabled=judged||!t;
+ $('bPrev').disabled=!open(n-1);$('bNext').disabled=!open(n+1);
+}
+const hintText=()=>`Receita exata, ${gotas(sum(LEVELS[n]))}: ${hints.map(i=>`${LEVELS[n][i]} de ${low(i)}`).join(', ')}.`;
+const intro=()=>hints.length?hintText():`Consegue-se com ${gotas(MIN[n])}.`;
+function load(k,state){
+ n=k;cur=k;box=Math.floor(n/PER);c=[0,0,0,0,0];hist=[];hints=[];stirred=false;judged=false;work=0;F.fill(0);
+ if(state){hints=state.hints||[];if(state.f){c=[...state.c];stirred=state.stirred;thaw(state.f)}}
+ choose(-1);$('res').hidden=true;$('lvN').textContent='Nível '+(n+1);$('lvC').textContent=BOXES[box];draw();redraw();say(intro());keep();
+}
+// ---- avaliar: só quando se pede ----
+const more=(d)=>{const [L,a,b]=d,h=Math.hypot(a,b);if(Math.abs(L)>=h)return L>0?'mais clara':'mais escura';return Math.abs(a)>Math.abs(b)?(a>0?'mais avermelhada':'mais esverdeada'):(b>0?'mais amarelada':'mais azulada')};
+function judge(){
+ if(judged||!sum(c))return;judged=true;touched=true;choose(-1);
+ const {lab:raw,rough}=readPaint(),me=toLab(toHex(raw)),goal=LABS[n],far=dist(me,goal),streak=Math.max(0,rough-.018),pct=alike(far+streak),pass=pct>ABOVE,was=done[n],s=pass?Math.max(1,(pct>=THREE?3:pct>=TWO?2:1)-hints.length):0;
+ if(s>was){done[n]=s;cur=Math.min(N-1,n+1);keep();push(cur);cur=n}
+ const mine=toHex(me),b=box*PER,full=pass&&!was&&done.slice(b,b+PER).every(Boolean),nm=cap(nameOf(goal));
+ $('rG').style.background=GOAL[n];$('rM').style.background=rough>.05?`url(${peek()}) 50%/cover`:mine;
+ $('rS').innerHTML=starRow(s);$('rS').setAttribute('aria-label',est(s));
+ const off=streak>far?'Ainda tem riscos por misturar.':`A tua está ${more(me.map((v,i)=>v-goal[i]))}.`;
+ $('rMsg').textContent=!pass?(rough>.05?'Ainda há tinta por misturar no quadro.':`Só passas acima de ${ABOVE}%. ${off}`):full?`Caixa completa: ${BOXES[box]}.`:s===3||hints.length?`${nm}. Passaste de nível.`:`${nm}. Com ${s===1?TWO:THREE}% ganhas ${est(s+1)}. ${off}`;
+ $('bMore').hidden=pct===100;$('bGo').hidden=!pass;$('bGo').textContent=n+1<N?'Próximo nível':'Ver os níveis';$('bMore').textContent=pass?'Afinar mais':'Continuar a misturar';$('bMore').classList.toggle('hot',!pass);
+ $('res').hidden=false;draw();
+ const end=()=>{$('pct').textContent=pct+'%';(pass?[587,740,880].slice(0,s):[260,220]).forEach((f,i)=>tone(f,f,.26,i*.11,.08))};
+ if(calm.matches)end();else{const t0=performance.now(),run=t=>{const k=Math.min(1,(t-t0)/700);if($('res').hidden)return;if(k<1){$('pct').textContent=Math.round(pct*(1-(1-k)**3))+'%';requestAnimationFrame(run)}else end()};requestAnimationFrame(run)}
+ (pass?$('bGo'):$('bMore')).focus({preventScroll:true});
+}
+// se ainda há riscos, mostra a tinta tal como está no quadro
+function peek(){let M=0,X=0,Y=0;for(let i=0;i<GW*GH;i++){const j=i*K,t=F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4];M+=t;X+=t*(i%GW);Y+=t*(i/GW|0)}
+ const e=document.createElement('canvas');e.width=150;e.height=100;const g=e.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,150,100);g.drawImage($('cv'),Math.max(0,Math.min(GW-210,X/M-105)),Math.max(0,Math.min(GH-140,Y/M-70)),210,140,0,0,150,100);return e.toDataURL()}
+const resume=()=>{judged=false;$('res').hidden=true;draw();say(intro())};
+const shot=()=>{hist.push([F.slice(),[...c],stirred,work]);if(hist.length>12)hist.shift()};
+const change=f=>{touched=true;shot();f();draw()};
+// guarda o quadro em miniatura, para não se perder se a página for atualizada a meio
+const freeze=()=>{let s='';for(let y=0;y<GH;y+=4)for(let x=0;x<GW;x+=4)for(let k=0;k<K;k++)s+=String.fromCharCode(48+Math.min(75,Math.round(F[(y*GW+x)*K+k]*50)));return s};
+const thaw=s=>{const w=GW/4;if(s.length!==w*GH/4*K)return;const v=(x,y,k)=>(s.charCodeAt((Math.min(GH/4-1,y)*w+Math.min(w-1,x))*K+k)-48)/50;
+ for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const a=x>>2,b=y>>2,p=(x&3)/4,q=(y&3)/4;for(let k=0;k<K;k++)F[(y*GW+x)*K+k]=(v(a,b,k)*(1-p)+v(a+1,b,k)*p)*(1-q)+(v(a,b+1,k)*(1-p)+v(a+1,b+1,k)*p)*q}settle(c)};
+
+// ---- som ----
+let ac;
+const tone=(f,to,len,at=0,v=.1)=>{if(!snd)return;try{ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}catch{}};
+
+// ---- deitar tinta ----
+const spot=(x,y)=>{const r=$('cv').getBoundingClientRect();return[(x-r.left)/r.width*GW,(y-r.top)/r.height*GH]};
+function pour(i,x,y){
+ if(judged)return;const m=Math.min(size,CAP-sum(c));if(m<1){say(`O quadro está cheio, com ${CAP} gotas. Desfaz ou limpa.`);return}
+ const p=x===undefined?[90+Math.random()*180,70+Math.random()*110]:spot(x,y);
+ tone(430+i*45,170+i*20,.17);change(()=>{c[i]+=m;deposit(i,m,...p);settle(c);work=Math.min(work,.3)});redraw();
+ if(hints.length)say(hintText());else say(stirred||c.filter(Boolean).length<2?intro():'Agora mistura: carrega no quadro e mexe.');
+}
+function choose(i){pick=i;$('pal').querySelectorAll('.well').forEach(w=>{const on=+w.dataset.i===i;w.classList.toggle('on',on);w.setAttribute('aria-pressed',on)});$('quad').classList.toggle('mix',i<0)}
+
+// ---- misturar com o rato ou com o dedo ----
+let stir=null;
+const ring=(e,on)=>{const r=$('quad').getBoundingClientRect(),w=r.width*.222;$('ring').style.opacity=on&&e.pointerType==='mouse'&&pick<0?1:0;$('ring').style.transform=`translate(${e.clientX-r.left-w/2}px,${e.clientY-r.top-w/2}px)`};
+$('cv').addEventListener('pointerdown',e=>{
+ if(e.button||stir||judged)return;stopDemo();
+ if(pick>=0){pour(pick,e.clientX,e.clientY);return}
+ if(!sum(c)){say('Arrasta primeiro uma cor da palete.');return}
+ shot();$('cv').setPointerCapture(e.pointerId);stir={id:e.pointerId,p:spot(e.clientX,e.clientY),len:0}});
+$('cv').addEventListener('pointermove',e=>{
+ ring(e,true);if(!stir||e.pointerId!==stir.id)return;const q=spot(e.clientX,e.clientY),d=Math.hypot(q[0]-stir.p[0],q[1]-stir.p[1]);if(d<1.5)return;
+ stroke(...stir.p,...q);stir.p=q;stir.len+=d;touched=true});
+const lift=e=>{if(!stir||e.pointerId!==stir.id)return;const s=stir;stir=null;if(s.len<2)hist.pop();else{unload(...s.p);settle(c);redraw();if(!stirred){stirred=true;say('Quando achares que está igual, avalia.')}}draw()};
+$('cv').addEventListener('pointerup',lift);$('cv').addEventListener('pointercancel',lift);$('cv').addEventListener('pointerleave',e=>ring(e,false));
+$('quad').addEventListener('contextmenu',e=>e.preventDefault());
+let swirl=0;
+function autoStir(){if(judged||!sum(c))return;change(()=>{let p=null;for(let i=0;i<150;i++){swirl+=.23;const q=[GW/2+Math.cos(swirl)*(40+110*Math.abs(Math.sin(swirl*.13))),GH/2+Math.sin(swirl*1.07)*(30+65*Math.abs(Math.cos(swirl*.17)))];if(p)stroke(...p,...q);p=q}unload(...p);settle(c);stirred=true})}
+
+// ---- arrastar da palete ----
+const PX={1:56,2:76,4:104};
+const held=(i,w)=>{const e=document.createElement('div');e.className='held';e.style.width=e.style.height=w+'px';e.innerHTML=`<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="54" cy="62" rx="42" ry="38" fill="#43102a" opacity=".16"/>${paint(i)}</svg>`;document.body.append(e);return e};
+const wide=()=>$('quad').getBoundingClientRect().width/GW*R1*2.2*Math.sqrt(size);
+const at=(e,w,x,y,s=1)=>`translate(${x-w/2}px,${y-w/2}px) scale(${s})`;
+const inside=(x,y)=>{const r=$('quad').getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom};
+let drag=null,demo=null;
+const stopDemo=()=>{demo?.cancel();demo=null};
+$('pal').addEventListener('pointerdown',e=>{
+ const w=e.target.closest('.well');if(!w||drag||e.button||judged)return;stopDemo();
+ drag={id:e.pointerId,i:+w.dataset.i,w,x0:e.clientX,y0:e.clientY,lift:e.pointerType==='touch'?30:0,el:null};w.setPointerCapture(e.pointerId)});
+$('pal').addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ if(!drag.el){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<7)return;drag.px=wide();drag.el=held(drag.i,drag.px);drag.w.classList.add('up');choose(-1);drag.w.style.cursor='grabbing'}
+ drag.x=e.clientX;drag.y=e.clientY-drag.lift;drag.el.style.transform=at(drag.el,drag.px,drag.x,drag.y);
+ $('quad').classList.toggle('aim',inside(drag.x,drag.y))});
+const drop=e=>{
+ if(!drag||e.pointerId!==drag.id)return;const g=drag;drag=null;g.w.classList.remove('up');g.w.style.cursor='';$('quad').classList.remove('aim');
+ if(!g.el){if(e.type==='pointerup')tapWell(g.i);return}
+ if(e.type==='pointerup'&&inside(g.x,g.y)){g.el.remove();pour(g.i,g.x,g.y);return}
+ const r=g.w.getBoundingClientRect(),w=g.px;
+ if(calm.matches)g.el.remove();else g.el.animate([{transform:at(g.el,w,g.x,g.y)},{transform:at(g.el,w,r.left+r.width/2,r.top+r.height/2,.6)}],{duration:220,easing:'ease-out'}).finished.catch(()=>{}).then(()=>g.el.remove());
+ say('Larga a tinta dentro do quadro branco.')};
+$('pal').addEventListener('pointerup',drop);$('pal').addEventListener('pointercancel',drop);
+$('pal').addEventListener('contextmenu',e=>e.preventDefault());
+// sem arrastar: clicar na cor e depois no quadro; no teclado, Enter deita logo
+let lastTap=-1e4;
+$('pal').addEventListener('click',e=>{
+ const s=e.target.closest('[data-m]');if(s){size=+s.dataset.m;$('sizes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b===s));say(`Cada mancha leva agora ${gotas(size)}.`);return}
+ const w=e.target.closest('.well');if(w&&e.detail===0&&performance.now()-lastTap>350)pour(+w.dataset.i)});
+function tapWell(i){lastTap=performance.now();if(pick===i){choose(-1);say(intro())}else{choose(i);say(`Clica no quadro para deitar ${low(i)}. Para misturar, larga a cor.`)}}
+function showHow(){
+ if(calm.matches||n||touched||done.some(Boolean)||$('play').hidden)return;
+ const a=well(2).getBoundingClientRect(),b=$('quad').getBoundingClientRect(),w=wide(),e=held(2,w),x=a.left+a.width/2,y=a.top+a.height/2,x2=b.left+b.width*.3,y2=b.top+b.height*.75;
+ demo=e.animate([{transform:at(e,w,x,y,.8),opacity:0},{transform:at(e,w,x,y),opacity:.95,offset:.15},{transform:at(e,w,x2,y2),opacity:.95,offset:.75},{transform:at(e,w,x2,y2,.8),opacity:0}],{duration:1900,delay:500,iterations:2,easing:'ease-in-out',fill:'backwards'});
+ demo.finished.catch(()=>{}).then(()=>e.remove());
+}
+
+// ---- mapa ----
+function drawBoard(){
+ const cv=$('mos'),w=cv.clientWidth-16;if(w<1)return;const s=w/PER,r=Math.min(3,devicePixelRatio||1),rows=N/PER,h=Math.min(16,Math.max(s,9));
+ cv.width=w*r;cv.height=h*rows*r;cv.style.height=h*rows+16+'px';const g=cv.getContext('2d');g.scale(r,r);
+ for(let i=0;i<N;i++){g.fillStyle=done[i]?GOAL[i]:'#fdeaf0';g.fillRect((i%PER)*s+.5,Math.floor(i/PER)*h+.5,s-1,h-1)}
+ g.strokeStyle='#43102a';g.lineWidth=2;g.strokeRect(1,box*h+1,w-2,h-2);
+}
+const ink=h=>toLab(h)[0]>.62?'#2c0a1b':'#ffffff';
+function drawMap(){
+ const all=done.filter(Boolean).length,st=sum(done),b=box*PER,here=done.slice(b,b+PER).filter(Boolean).length;
+ $('mSum').textContent=all?`${all} ${all===1?'passado':'passados'}, ${st} ${st===1?'estrela':'estrelas'}. Cada nível que passas fica pintado.`:'Cada nível que passas fica pintado com a sua cor.';
+ $('cN').textContent=BOXES[box];$('cS').textContent=`Níveis ${b+1} a ${b+PER}, ${here} ${here===1?'passado':'passados'}`;
+ $('cPrev').disabled=box===0;$('cNext').disabled=box===N/PER-1;
+ $('cells').innerHTML=Array.from({length:PER},(_,k)=>{const i=b+k,s=done[i],o=open(i);
+  return `<button class="cell${i===n?' cur':''}" data-n="${i}"${o?'':' disabled'} aria-label="Nível ${i+1}${s?`, ${s} de 3 estrelas`:o?'':', bloqueado'}"${s?` style="background:${GOAL[i]};box-shadow:none;color:${ink(GOAL[i])}"`:''}>${i+1}${s?`<small>${starRow(s,s)}</small>`:''}</button>`}).join('');
+ drawBoard();
+}
+function show(map){stopDemo();$('map').hidden=!map;$('play').hidden=map;$('bMapT').textContent=map?'Jogar':'Níveis';if(map){box=Math.floor(n/PER);drawMap()}scrollTo(0,0)}
+
+// ---- botões ----
+$('bUndo').onclick=()=>{if(!judged&&hist.length){[F,c,stirred,work]=hist.pop();tone(240,380,.1);draw();redraw();say(intro())}};
+$('bClear').onclick=()=>{change(()=>{c=[0,0,0,0,0];F=new Float32Array(GW*GH*K);stirred=false});redraw();say(intro())};
+$('bEval').onclick=judge;
+$('bMore').onclick=resume;
+$('bHint').onclick=()=>{touched=true;const i=LEVELS[n].map((v,k)=>[v,k]).filter(([v,k])=>v&&!hints.includes(k)).sort((a,b)=>b[0]-a[0])[0];if(i){hints.push(i[1]);draw();say(hintText())}};
+$('bPrev').onclick=()=>open(n-1)&&load(n-1);
+$('bNext').onclick=()=>open(n+1)&&load(n+1);
+$('bGo').onclick=()=>{if(n+1<N){load(n+1);scrollTo(0,0)}else show(true)};
+$('bMap').onclick=()=>show($('map').hidden);
+$('bSnd').onclick=()=>{snd=!snd;$('bSnd').setAttribute('aria-pressed',snd);keep();tone(520,300,.12)};
+$('cPrev').onclick=()=>{box--;drawMap()};
+$('cNext').onclick=()=>{box++;drawMap()};
+$('mos').onclick=e=>{const r=$('mos').getBoundingClientRect();box=Math.max(0,Math.min(N/PER-1,Math.floor((e.clientY-r.top-8)/(r.height-16)*N/PER)));drawMap()};
+$('cells').addEventListener('click',e=>{const b=e.target.closest('.cell');if(b&&!b.disabled){touched=true;show(false);load(+b.dataset.n)}});
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||$('play').hidden||judged)return;const k=e.key.toLowerCase();if(k>='1'&&k<='5'){stopDemo();pour(ORDER[k-1])}else if(k==='m'){stopDemo();autoStir()}else if(k==='a')judge();else if(k==='backspace'){e.preventDefault();$('bUndo').click()}});
+const boardRO=new ResizeObserver(drawBoard);boardRO.observe($('mos').parentElement);
+
+// ---- progresso na conta: junta sempre o melhor de cada aparelho ----
+let ref=null,ready=false,busy=false,again=null;
+async function push(at){
+ if(!ref||!ready)return;if(busy){again=at;return}busy=true;
+ try{await ref.set({s:pack(),cur:at})}catch(e){if(e?.code!=='unavailable')ref=null}
+ busy=false;if(again!==null){const a=again;again=null;push(a)}
+}
+async function account(){
+ try{const [db,user]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]);const id=db&&user&&await user.id();if(!id)return;
+  ref=db.doc('data/users/'+id+'/progress2');
+  ref.onSnapshot(sn=>{const o=sn.exists?sn.data():null,ch=o&&merge(o.s);
+   if(ch){keep();draw();if(!$('map').hidden)drawMap()}
+   if(sn.metadata.fromCache||ready)return;ready=true;
+   if(o&&!touched&&!sum(c)&&ch&&o.cur>=0&&o.cur<N){stopDemo();load(o.cur|0)}
+   if(done.some(Boolean)&&pack()!==(o?.s??''))push(cur);
+  },()=>{ref=null})}catch{}
+}
+
+function start(d){
+ $('bSnd').setAttribute('aria-pressed',snd);
+ if(d&&(d.v===3||d.v===2)&&d.n>=0&&d.n<N){const f=d.v===3&&d.c?.length===5&&sum(d.c)>0;touched=f;load(d.n,{hints:d.hints,c:d.c,stirred:d.stirred,f:f?d.f:null})}else load(open(cur)?cur:0);
+ account();setTimeout(showHow,900);
+}
+window.claude?.hot?.snapshot(()=>({v:3,n,c,hints,stirred,f:sum(c)?freeze():null}));
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
+}</script>
+</body></html>
