@@ -87,7 +87,7 @@ button:disabled{cursor:default}
   </section>
   <section class="mid">
     <div class="quad" id="quad">
-      <canvas id="cv" width="360" height="252" tabindex="0" role="img" aria-label="Quadro branco para misturar. No teclado: 1 a 5 deitam tinta, M mistura, A avalia."></canvas>
+      <canvas id="cv" width="280" height="196" tabindex="0" role="img" aria-label="Quadro branco para misturar. No teclado: 1 a 5 deitam tinta, M mistura, A avalia."></canvas>
       <div id="tip"><b>Arrasta tinta para aqui</b><span>Depois mistura-a com o rato ou com o dedo</span></div>
       <div id="ring"></div>
       <div class="res" id="res" hidden>
@@ -237,9 +237,12 @@ $('pal').insertAdjacentHTML('beforeend',ORDER.map((i,k)=>`<button class="well" d
 const well=i=>$('pal').querySelector(`.well[data-i="${i}"]`);
 
 // ---- tinta: cada ponto do quadro guarda quanto tem de cada cor; só se mistura onde se mexe ----
-const GW=360,GH=252,K=5,R1=34,UNIT=Math.PI*R1*R1,BR=40;
+const GW=280,GH=196,K=5,R1=26.5,UNIT=Math.PI*R1*R1,BMAX=48;
 let F=new Float32Array(GW*GH*K);
-const BOXW=2*BR+12,TMP=new Float32Array(BOXW*BOXW*K),WT=new Float32Array(BOXW*BOXW),LOAD=new Float64Array(K);
+// o pincel cresce com a quantidade de tinta, para muita tinta não custar mais a misturar
+let BR=32;
+const fit=()=>{BR=Math.min(BMAX,31+.85*sum(c));$('ring').style.width=BR/GW*184+'%'};
+const BOXW=2*BMAX+14,TMP=new Float32Array(BOXW*BOXW*K),WT=new Float32Array(BOXW*BOXW),LOAD=new Float64Array(K);
 // quanto já se mexeu desde a última gota: quanto mais, mais a tinta se aproxima da mistura final
 let work=0;
 const BRIS=Float32Array.from({length:256},(_,i)=>1+.3*Math.sin(i*.55+Math.sin(i*.21)*3)+.16*Math.sin(i*1.3));
@@ -263,29 +266,56 @@ function deposit(i,m,cx,cy){
  }
 }
 // as quantidades totais são sempre exatamente as gotas que se deitaram
-function settle(c){for(let k=0;k<K;k++){let t=0;for(let j=k;j<F.length;j+=K)t+=F[j];if(t>1e-3){const s=c[k]*UNIT/t;if(Math.abs(s-1)>1e-4)for(let j=k;j<F.length;j+=K)F[j]*=s}}}
+function settle(c){const t=[0,0,0,0,0],D=F,n=D.length;for(let j=0;j<n;j+=K){t[0]+=D[j];t[1]+=D[j+1];t[2]+=D[j+2];t[3]+=D[j+3];t[4]+=D[j+4]}
+ const [a,b,d,e,f]=t.map((v,k)=>v>1e-3?c[k]*UNIT/v:1);for(let j=0;j<n;j+=K){D[j]*=a;D[j+1]*=b;D[j+2]*=d;D[j+3]*=e;D[j+4]*=f}}
+// quando a tinta já está quase toda fundida, os últimos riscos desaparecem ao levantar o pincel
+function finish(){if(work<1||readPaint().rough>.045)return;const a=sum(c),D=F;for(let j=0;j<D.length;j+=K){const t=(D[j]+D[j+1]+D[j+2]+D[j+3]+D[j+4])*.7/a;if(t)for(let k=0;k<K;k++)D[j+k]=D[j+k]*.3+c[k]*t}}
 // um passo do pincel: a tinta escorre com o gesto e à volta dele, o pincel apanha alguma, leva-a consigo e vai fundindo tudo
-function brush(x,y,vx,vy){
+const LANE=6;let odd=0;
+// junto à borda do quadro a tinta desliza ao longo dela, não sai
+const edge=(n,i)=>Math.min(1,(i+.5)/9,(n-i-.5)/9),EX=Float32Array.from({length:GW},(_,i)=>edge(GW,i)),EY=Float32Array.from({length:GH},(_,i)=>edge(GH,i));
+function brush(x,y,vx,vy,len){
  const x0=Math.max(0,Math.ceil(x-BR)),x1=Math.min(GW-1,Math.floor(x+BR)),y0=Math.max(0,Math.ceil(y-BR)),y1=Math.min(GH-1,Math.floor(y+BR));if(x1-x0<2||y1-y0<2)return;
- const m0=Math.max(0,x0-5),m1=Math.min(GW-1,x1+5),l0=Math.max(0,y0-5),l1=Math.min(GH-1,y1+5),w=m1-m0+1,rr=BR*BR,v=Math.hypot(vx,vy)||1,ux=vx/v,uy=vy/v;
- for(let b=l0;b<=l1;b++)TMP.set(F.subarray((b*GW+m0)*K,(b*GW+m1+1)*K),(b-l0)*w*K);
- const A=[0,0,0,0,0],Z=[0,0,0,0,0],S=[0,0,0,0,0];
- for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){
-  const rx=a-x,ry=b-y,q=1-(rx*rx+ry*ry)/rr,i=(b-l0)*w+a-m0;if(q<=0){WT[i]=0;continue}
-  const f=q*q*q,h=-3*q*q/rr,cr=vx*ry-vy*rx,sx=Math.max(m0,Math.min(m1-1.001,a-(vx*f+cr*2*ry*h))),sy=Math.max(l0,Math.min(l1-1.001,b-(vy*f-cr*2*rx*h))),xi=sx|0,yi=sy|0,fx=sx-xi,fy=sy-yi,t=((yi-l0)*w+xi-m0)*K,u=t+w*K,j=(b*GW+a)*K;WT[i]=f;
-  for(let k=0;k<K;k++){const n=(TMP[t+k]*(1-fx)+TMP[t+K+k]*fx)*(1-fy)+(TMP[u+k]*(1-fx)+TMP[u+K+k]*fx)*fy;A[k]+=TMP[i*K+k];Z[k]+=n;S[k]+=f*n;F[j+k]=n}}
- // o que se perdeu ou ganhou por arredondamento volta ao sítio
- const fix=S.map((g,k)=>g>1e-6?Math.max(-.5,Math.min(.5,(A[k]-Z[k])/g)):0);let M=0,W=0;S.fill(0);
- for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){const i=(b-l0)*w+a-m0,g=WT[i];if(!g)continue;const j=(b*GW+a)*K,up=.07*g;let t=0;
-  for(let k=0;k<K;k++){const n=F[j+k]*(1+fix[k]*g),p=n*up;LOAD[k]+=p;F[j+k]=n-p;t+=n-p;S[k]+=g*(n-p)}
-  M+=g*t;const e=g*(t+.03)*BRIS[((a-x)*-uy+(b-y)*ux)*2+128&255];W+=e;TMP[i]=e}
- if(M+LOAD[0]+LOAD[1]+LOAD[2]+LOAD[3]+LOAD[4]<1e-4)return;
- const give=.045,all=sum(c),kp=sm(.25,1.5,work);work+=v/(360+60*all);for(let k=0;k<K;k++)S[k]=(M>1e-6?S[k]/M:c[k]/all)*(1-kp)+kp*c[k]/all;
- for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){const i=(b-l0)*w+a-m0,g=WT[i];if(!g)continue;const j=(b*GW+a)*K,t=F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4],e=give*TMP[i]/W,z=(.08+.17*kp)*g;for(let k=0;k<K;k++)F[j+k]+=z*(S[k]*t-F[j+k])+LOAD[k]*e}
- for(let k=0;k<K;k++)LOAD[k]*=1-give;
- // alisa a espessura, para a tinta não ficar em riscos
- for(let b=y0;b<y1;b++)for(let a=x0;a<x1;a++){const i=(b-l0)*w+a-m0,g=WT[i];if(!g)continue;const j=(b*GW+a)*K,e=.14*Math.min(g,WT[i+1]),f=b+1<=y1?.14*Math.min(g,WT[i+w]):0;for(let k=0;k<K;k++){const z=e*(F[j+k]-F[j+K+k]);F[j+k]-=z;F[j+K+k]+=z;const u=f*(F[j+k]-F[j+GW*K+k]);F[j+k]-=u;F[j+GW*K+k]+=u}}
+ const m0=Math.max(0,x0-LANE),m1=Math.min(GW-1,x1+LANE),l0=Math.max(0,y0-LANE),l1=Math.min(GH-1,y1+LANE),w=m1-m0+1,wk=w*K,ir=1/(BR*BR),xm=w-1.001,ym=l1-l0-.001,D=F,B=TMP;
+ for(let b=l0;b<=l1;b++)B.set(D.subarray((b*GW+m0)*K,(b*GW+m1+1)*K),(b-l0)*wk);
+ // 1. a tinta anda; somas antes e depois, para nada se perder
+ let a0=0,a1=0,a2=0,a3=0,a4=0,s0=0,s1=0,s2=0,s3=0,s4=0,f0=0,f1=0,f2=0,f3=0,f4=0,W=0;
+ for(let b=y0;b<=y1;b++){const ry=b-y,ry2=ry*ry,ey=EY[b];for(let a=x0,i=(b-l0)*w+x0-m0,j=(b*GW+x0)*K;a<=x1;a++,i++,j+=K){
+  const rx=a-x,q=1-(rx*rx+ry2)*ir;if(q<=0){WT[i]=0;continue}
+  const f=q*q*q,h=-6*q*q*ir*(vx*ry-vy*rx);let sx=a-m0-(vx*f+h*ry)*EX[a],sy=b-l0-(vy*f-h*rx)*ey;sx=sx<0?0:sx>xm?xm:sx;sy=sy<0?0:sy>ym?ym:sy;
+  const xi=sx|0,yi=sy|0,fx=sx-xi,fy=sy-yi,t=(yi*w+xi)*K,u=t+wk,A=(1-fx)*(1-fy),C=fx*(1-fy),E=(1-fx)*fy,G2=fx*fy,o=i*K;
+  const n0=B[t]*A+B[t+5]*C+B[u]*E+B[u+5]*G2,n1=B[t+1]*A+B[t+6]*C+B[u+1]*E+B[u+6]*G2,n2=B[t+2]*A+B[t+7]*C+B[u+2]*E+B[u+7]*G2,n3=B[t+3]*A+B[t+8]*C+B[u+3]*E+B[u+8]*G2,n4=B[t+4]*A+B[t+9]*C+B[u+4]*E+B[u+9]*G2;
+  D[j]=n0;D[j+1]=n1;D[j+2]=n2;D[j+3]=n3;D[j+4]=n4;WT[i]=q;
+  a0+=B[o]-n0;a1+=B[o+1]-n1;a2+=B[o+2]-n2;a3+=B[o+3]-n3;a4+=B[o+4]-n4;
+  s0+=q*n0;s1+=q*n1;s2+=q*n2;s3+=q*n3;s4+=q*n4;W+=q*(n0+n1+n2+n3+n4+.03)}}
+ const M=s0+s1+s2+s3+s4,L=LOAD,load=L[0]+L[1]+L[2]+L[3]+L[4];if(M+load<1e-3)return;
+ // 2. o que faltar volta ao sítio; o pincel apanha, larga e funde
+ const cl=(d,s)=>s>1e-6?Math.max(-.4,Math.min(.4,d/s)):0,all=sum(c),kp=sm(.3,1.5,work),k=len/5,mz=(1-kp)/(M||1),e0=kp/all,up0=1-.93**k,gv=(1-.955**k)/W,z0=1-(.945-.3*kp)**k,v=Math.hypot(vx,vy)||1,ux=vx/v*2,uy=vy/v*2;
+ work+=len/(520+16*all);
+ f0=cl(a0,s0);f1=cl(a1,s1);f2=cl(a2,s2);f3=cl(a3,s3);f4=cl(a4,s4);
+ const c0=s0*mz+c[0]*e0,c1=s1*mz+c[1]*e0,c2=s2*mz+c[2]*e0,c3=s3*mz+c[3]*e0,c4=s4*mz+c[4]*e0,g0=L[0]*gv,g1=L[1]*gv,g2=L[2]*gv,g3=L[3]*gv,g4=L[4]*gv;
+ let p0=0,p1=0,p2=0,p3=0,p4=0;
+ for(let b=y0;b<=y1;b++)for(let a=x0,i=(b-l0)*w+x0-m0,j=(b*GW+x0)*K;a<=x1;a++,i++,j+=K){
+  const q=WT[i];if(!q)continue;
+  let n0=D[j]*(1+f0*q),n1=D[j+1]*(1+f1*q),n2=D[j+2]*(1+f2*q),n3=D[j+3]*(1+f3*q),n4=D[j+4]*(1+f4*q);const t=n0+n1+n2+n3+n4,e=q*(t+.03)*BRIS[(b-y)*ux-(a-x)*uy+128&255];
+  if(t<1e-5&&load<1e-3)continue;
+  const u=up0*q*q*q,z=z0*(q>.5?1:q*2),y5=1-z,m=t*z*(1-u);p0+=n0*u;p1+=n1*u;p2+=n2*u;p3+=n3*u;p4+=n4*u;
+  const h=(1-u)*y5;D[j]=n0*h+c0*m+g0*e;D[j+1]=n1*h+c1*m+g1*e;D[j+2]=n2*h+c2*m+g2*e;D[j+3]=n3*h+c3*m+g3*e;D[j+4]=n4*h+c4*m+g4*e}
+ const kg=.955**k;L[0]=L[0]*kg+p0;L[1]=L[1]*kg+p1;L[2]=L[2]*kg+p2;L[3]=L[3]*kg+p3;L[4]=L[4]*kg+p4;
+ // 3. passo sim, passo não, alisa a espessura
+ if(odd^=1)for(let b=y0;b<y1;b++)for(let a=x0,i=(b-l0)*w+x0-m0,j=(b*GW+x0)*K;a<x1;a++,i++,j+=K){const q=WT[i];if(!q)continue;const e=.2*Math.min(q,WT[i+1]),f=.2*Math.min(q,WT[i+w]),d=j+GW*K;
+  for(let k=0;k<K;k++){const n=D[j+k],z=e*(n-D[j+K+k]),u=f*(n-D[d+k]);D[j+k]=n-z-u;D[j+K+k]+=z;D[d+k]+=u}}
  dirty(x0-6,y0-6,x1+6,y1+6);
+}
+// o gesto entra numa fila e cada imagem só gasta alguns milésimos de segundo: se o aparelho for lento dá passos maiores, nunca fica para trás
+let path=[],from=null,cost=1;
+function follow(ms){
+ let L=0,p=from;for(const q of path){L+=Math.hypot(q[0]-p[0],q[1]-p[1]);p=q}if(!L){path=[];return}
+ const base=BR/7,n=Math.max(1,Math.min(Math.ceil(L/base),Math.max(2,Math.floor(ms/cost)))),st=L/n,t0=performance.now();let need=st,done=0;
+ for(const q of path){let dx=q[0]-from[0],dy=q[1]-from[1],d=Math.hypot(dx,dy);
+  while(d>=need-1e-6&&d>0){const x=from[0]+dx/d*need,y=from[1]+dy/d*need,v=Math.min(st,BR*.32);brush(x,y,dx/d*v,dy/d*v,st);from=[x,y];dx=q[0]-x;dy=q[1]-y;d=Math.hypot(dx,dy);need=st;done++;if(d<1e-6)break}
+  need-=d;from=q}
+ path=[];if(done)cost=cost*.7+.3*(performance.now()-t0)/done;
 }
 // ao levantar o pincel, a tinta que ele levava fica onde parou
 function unload(x,y){
@@ -295,7 +325,6 @@ function unload(x,y){
  if(W>0)for(let b=y0;b<=y1;b++)for(let a=x0;a<=x1;a++){const e=w(a,b)/W,j=(b*GW+a)*K;for(let k=0;k<K;k++)F[j+k]+=LOAD[k]*e}
  LOAD.fill(0);
 }
-function stroke(ax,ay,bx,by){const d=Math.hypot(bx-ax,by-ay),n=Math.min(40,Math.ceil(d/5));for(let i=1;i<=n;i++)brush(ax+(bx-ax)*i/n,ay+(by-ay)*i/n,(bx-ax)/n,(by-ay)/n)}
 // ---- desenhar ----
 const G=$('cv').getContext('2d'),IMG=G.createImageData(GW,GH),T=new Float32Array(GW*GH);let box4=null;
 const dirty=(a,b,c,d)=>{a=Math.max(0,a|0);b=Math.max(0,b|0);c=Math.min(GW-1,c|0);d=Math.min(GH-1,d|0);if(!box4){box4=[a,b,c,d];requestAnimationFrame(render)}else box4=[Math.min(a,box4[0]),Math.min(b,box4[1]),Math.max(c,box4[2]),Math.max(d,box4[3])]};
@@ -305,7 +334,7 @@ function render(){
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const j=(y*GW+x)*K;T[y*GW+x]=F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4]}
  const h=(x,y)=>{const t=T[(y<0?0:y>=GH?GH-1:y)*GW+(x<0?0:x>=GW?GW-1:x)];return t>1.5?1.5:t};
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-  const i=y*GW+x,t=T[i],o=i*4,al=sm(.03,.26,t),sh=Math.max(.2*sm(.1,.7,h(x-3,y-4)),.13*sm(.05,.6,(h(x-2,y)+h(x+2,y)+h(x,y-2)+h(x,y+2))/4));
+  const i=y*GW+x,t=T[i],o=i*4,al=sm(.03,.26,t),sh=Math.max(.2*sm(.1,.7,h(x-2,y-3)),.13*sm(.05,.6,(h(x-2,y)+h(x+2,y)+h(x,y-2)+h(x,y+2))/4));
   let r=67,g=16,b=42,a=sh;
   if(al>0){lab(i*K,t);
    const lt=((h(x+2,y+2)-h(x-2,y-2))*.05+(h(x+1,y)-h(x-1,y)+h(x,y+1)-h(x,y-1))*.03),L=O[0]+Math.max(-.09,Math.min(.08,lt)),A=O[1],B=O[2];
@@ -328,7 +357,7 @@ const say=t=>{$('say').textContent=t};
 const est=k=>k===1?'1 estrela':k+' estrelas';
 function draw(){
  const t=sum(c),s=done[n];
- $('goal').style.background=GOAL[n];$('tip').hidden=t>0;
+ fit();$('goal').style.background=GOAL[n];$('tip').hidden=t>0;
  $('stars').innerHTML=starRow(s);$('stars').setAttribute('aria-label',est(s));
  ORDER.forEach(i=>{well(i).querySelector('em').textContent=c[i]||'';well(i).setAttribute('aria-label',PIG[i][0]+(c[i]?', '+gotas(c[i])+' no quadro':''))});
  $('bUndo').disabled=judged||!hist.length;$('bClear').disabled=judged||!t;$('bHint').disabled=judged||hints.length>=LEVELS[n].filter(Boolean).length;$('bEval').disabled=judged||!t;
@@ -360,7 +389,7 @@ function judge(){
 }
 // se ainda há riscos, mostra a tinta tal como está no quadro
 function peek(){let M=0,X=0,Y=0;for(let i=0;i<GW*GH;i++){const j=i*K,t=F[j]+F[j+1]+F[j+2]+F[j+3]+F[j+4];M+=t;X+=t*(i%GW);Y+=t*(i/GW|0)}
- const e=document.createElement('canvas');e.width=150;e.height=100;const g=e.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,150,100);g.drawImage($('cv'),Math.max(0,Math.min(GW-210,X/M-105)),Math.max(0,Math.min(GH-140,Y/M-70)),210,140,0,0,150,100);return e.toDataURL()}
+ const e=document.createElement('canvas');e.width=150;e.height=100;const g=e.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,150,100);g.drawImage($('cv'),Math.max(0,Math.min(GW-165,X/M-82)),Math.max(0,Math.min(GH-110,Y/M-55)),165,110,0,0,150,100);return e.toDataURL()}
 const resume=()=>{judged=false;$('res').hidden=true;draw();say(intro())};
 const shot=()=>{hist.push([F.slice(),[...c],stirred,work]);if(hist.length>12)hist.shift()};
 const change=f=>{touched=true;shot();f();draw()};
@@ -378,7 +407,7 @@ const tone=(f,to,len,at=0,v=.1)=>{if(!snd)return;try{ac??=new (window.AudioConte
 const spot=(x,y)=>{const r=$('cv').getBoundingClientRect();return[(x-r.left)/r.width*GW,(y-r.top)/r.height*GH]};
 function pour(i,x,y){
  if(judged)return;const m=Math.min(size,CAP-sum(c));if(m<1){say(`O quadro está cheio, com ${CAP} gotas. Desfaz ou limpa.`);return}
- const p=x===undefined?[90+Math.random()*180,70+Math.random()*110]:spot(x,y);
+ const p=x===undefined?[70+Math.random()*140,54+Math.random()*88]:spot(x,y);
  tone(430+i*45,170+i*20,.17);change(()=>{c[i]+=m;deposit(i,m,...p);settle(c);work=Math.min(work,.3)});redraw();
  if(hints.length)say(hintText());else say(stirred||c.filter(Boolean).length<2?intro():'Agora mistura: carrega no quadro e mexe.');
 }
@@ -386,20 +415,22 @@ function choose(i){pick=i;$('pal').querySelectorAll('.well').forEach(w=>{const o
 
 // ---- misturar com o rato ou com o dedo ----
 let stir=null;
-const ring=(e,on)=>{const r=$('quad').getBoundingClientRect(),w=r.width*.222;$('ring').style.opacity=on&&e.pointerType==='mouse'&&pick<0?1:0;$('ring').style.transform=`translate(${e.clientX-r.left-w/2}px,${e.clientY-r.top-w/2}px)`};
+const ring=(e,on)=>{const r=$('quad').getBoundingClientRect(),w=r.width*BR/GW*1.84;$('ring').style.opacity=on&&e.pointerType==='mouse'&&pick<0?1:0;$('ring').style.transform=`translate(${e.clientX-r.left-w/2}px,${e.clientY-r.top-w/2}px)`};
 $('cv').addEventListener('pointerdown',e=>{
  if(e.button||stir||judged)return;stopDemo();
  if(pick>=0){pour(pick,e.clientX,e.clientY);return}
  if(!sum(c)){say('Arrasta primeiro uma cor da palete.');return}
- shot();$('cv').setPointerCapture(e.pointerId);stir={id:e.pointerId,p:spot(e.clientX,e.clientY),len:0}});
+ shot();$('cv').setPointerCapture(e.pointerId);const p=spot(e.clientX,e.clientY);stir={id:e.pointerId,p,len:0};from=p;path=[]});
+let due=0;
+const tick=()=>{due=0;if(stir){follow(8);render()}};
 $('cv').addEventListener('pointermove',e=>{
- ring(e,true);if(!stir||e.pointerId!==stir.id)return;const q=spot(e.clientX,e.clientY),d=Math.hypot(q[0]-stir.p[0],q[1]-stir.p[1]);if(d<1.5)return;
- stroke(...stir.p,...q);stir.p=q;stir.len+=d;touched=true});
-const lift=e=>{if(!stir||e.pointerId!==stir.id)return;const s=stir;stir=null;if(s.len<2)hist.pop();else{unload(...s.p);settle(c);redraw();if(!stirred){stirred=true;say('Quando achares que está igual, avalia.')}}draw()};
+ ring(e,true);if(!stir||e.pointerId!==stir.id)return;const q=spot(e.clientX,e.clientY),d=Math.hypot(q[0]-stir.p[0],q[1]-stir.p[1]);if(d<1)return;
+ path.push(q);stir.p=q;stir.len+=d;touched=true;if(!due)due=requestAnimationFrame(tick)});
+const lift=e=>{if(!stir||e.pointerId!==stir.id)return;const s=stir;stir=null;if(s.len<2)hist.pop();else{follow(24);unload(...s.p);settle(c);finish();redraw();if(!stirred){stirred=true;say('Quando achares que está igual, avalia.')}}draw()};
 $('cv').addEventListener('pointerup',lift);$('cv').addEventListener('pointercancel',lift);$('cv').addEventListener('pointerleave',e=>ring(e,false));
 $('quad').addEventListener('contextmenu',e=>e.preventDefault());
 let swirl=0;
-function autoStir(){if(judged||!sum(c))return;change(()=>{let p=null;for(let i=0;i<150;i++){swirl+=.23;const q=[GW/2+Math.cos(swirl)*(40+110*Math.abs(Math.sin(swirl*.13))),GH/2+Math.sin(swirl*1.07)*(30+65*Math.abs(Math.cos(swirl*.17)))];if(p)stroke(...p,...q);p=q}unload(...p);settle(c);stirred=true})}
+function autoStir(){if(judged||!sum(c))return;change(()=>{let p=null;for(let i=0;i<150;i++){swirl+=.23;const q=[GW/2+Math.cos(swirl)*(30+90*Math.abs(Math.sin(swirl*.13))),GH/2+Math.sin(swirl*1.07)*(24+55*Math.abs(Math.cos(swirl*.17)))];if(p){from=p;path=[q];follow(1e4)}p=q}unload(...p);settle(c);finish();stirred=true})}
 
 // ---- arrastar da palete ----
 const PX={1:56,2:76,4:104};
